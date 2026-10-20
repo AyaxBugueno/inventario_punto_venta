@@ -1,114 +1,169 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { NAV_LINKS } from '../../../data/navigation';
-import { LogoutButton } from '../../molecules/LogoutBtn';
-import api from '../../../api/axios';
-
-const getUsernameFromStorage = () => localStorage.getItem('username') || '';
-const getInitialFromStorage = () => {
-    const username = localStorage.getItem('username');
-    return username ? username.charAt(0).toUpperCase() : 'U';
-};
+// src/components/organisms/Navbar/Navbar.tsx
+import { useState, useRef, useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { NAV_LINKS } from "../../../data/navigation";
+import { GlobalSearch } from "../GlobalSearch";
+import { HamburgerMenu } from "../../molecules/HamburgerMenu";
+import { LogoutButton } from "../../molecules/LogoutBtn";
+import { User, ChevronDown } from "lucide-react";
+import { useAuthStore } from "../../../store/useAuthStore";
 
 export const Navbar = () => {
-    const location = useLocation();
-    const initialized = useRef(false);
-    const [username, setUsername] = useState(getUsernameFromStorage);
-    const [initial, setInitial] = useState(getInitialFromStorage);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const location = useLocation();
+  const profileRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        if (initialized.current) return;
-        initialized.current = true;
+  const { user } = useAuthStore();
+  const username =
+    user?.username ||
+    user?.first_name ||
+    localStorage.getItem("username") ||
+    "Usuario";
 
-        const storedUsername = localStorage.getItem('username');
-        if (storedUsername) {
-            return;
-        }
+  // Filtramos los links según el rol del usuario activo
+  const visibleLinks = NAV_LINKS.filter((link) =>
+    user?.rol ? link.allowedRoles.includes(user.rol) : true
+  );
 
-        api.get('/me/')
-            .then((response) => {
-                const userData = response.data;
-                const displayName = userData.username || userData.first_name || userData.email || 'Usuario';
-                localStorage.setItem('username', displayName);
-                setUsername(displayName);
-                setInitial(displayName.charAt(0).toUpperCase());
-            })
-            .catch(() => {});
-    }, []);
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setIsProfileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
-    // Calculamos el índice activo para que la caja "hundida" sepa a dónde deslizarse
-    const activeIndex = NAV_LINKS.findIndex(link => location.pathname === link.path);
+  return (
+    <header className="bg-slate-800 border-b border-slate-700 sticky top-0 z-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16 gap-4">
+          {/* Logo */}
+          <div className="flex-shrink-0 flex items-center">
+            <Link
+              to="/ventas"
+              className="text-white font-bold text-lg tracking-wider flex items-center gap-2"
+            >
+              <span className="bg-blue-600 text-white p-1.5 rounded-lg text-xs">
+                POS
+              </span>
+              <span className="hidden sm:block">Mi Negocio</span>
+            </Link>
+          </div>
 
-    return (
-        // 👇 CAMBIO PRINCIPAL: top-0, left-0, h-screen, sin bordes redondeados y sombra lateral
-        <aside className="fixed top-0 left-0 h-screen w-64 bg-[#ffffff] text-slate-700 flex flex-col border-r border-slate-200 shadow-[4px_0_24px_0_rgba(0,0,0,0.05)] z-50">
-            
-            {/* Cabecera del Sidebar */}
-            <div className="h-20 flex items-center justify-center border-b border-slate-100 shrink-0">
-                <span className="text-xl font-extrabold text-slate-800 tracking-tight">
-                    jade <span className="text-emerald-500">POS</span>
-                </span>
-            </div>
+          {/* Buscador Global */}
+          <GlobalSearch />
 
-            {/* Perfil de Usuario - Estilo Barra Alargada (Pill) */}
-            <div className="px-4 py-5 border-b border-slate-100 shrink-0">
-                <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 p-1.5 rounded-full shadow-[inset_0_2px_4px_rgba(0,0,0,0.04)] w-full">
-                    {/* Avatar circular flotando dentro de la barra hundida */}
-                    <div className="w-10 h-10 shrink-0 rounded-full bg-white shadow-sm flex items-center justify-center text-emerald-600 font-bold text-sm">
-                        {initial}
-                    </div>
-                    {/* Textos con truncate por si el nombre es muy largo */}
-                    <div className="flex flex-col pr-3 overflow-hidden">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none mb-1">Bienvenido</span>
-                        <span className="text-sm text-slate-800 font-bold leading-none truncate">{username}</span>
-                    </div>
+          {/* Links de Escritorio */}
+          <nav className="hidden lg:flex space-x-2">
+            {visibleLinks.map((link) => {
+              const Icon = link.icon;
+              const isActive =
+                location.pathname === link.path ||
+                (link.path === "/ventas" && location.pathname === "/");
+              return (
+                <Link
+                  key={link.path}
+                  to={link.path}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    isActive
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-300 hover:bg-slate-700 hover:text-white"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Menú de Usuario (Escritorio) */}
+          <div className="hidden lg:flex items-center">
+            <div className="relative" ref={profileRef}>
+              <button
+                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                className="flex items-center gap-2 text-slate-300 hover:text-white px-3 py-2 rounded-md text-sm font-medium hover:bg-slate-700 transition-colors border border-slate-700"
+              >
+                <div className="bg-slate-600 p-1 rounded-full">
+                  <User className="w-4 h-4 text-blue-400" />
                 </div>
+                <span className="max-w-[120px] truncate">{username}</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isProfileOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isProfileOpen && (
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 border border-slate-200 z-50">
+                  <div className="px-4 py-2 border-b border-slate-100">
+                    <p className="text-xs text-slate-500">Conectado como</p>
+                    <p className="text-sm font-bold text-slate-800 truncate">
+                      {username}
+                    </p>
+                  </div>
+                  <div className="px-2 py-1">
+                    <LogoutButton className="w-full justify-start text-red-600 hover:bg-red-50 hover:text-red-700" />
+                  </div>
+                </div>
+              )}
             </div>
+          </div>
 
-            {/* Lista de Módulos */}
-            <nav className="flex-1 overflow-y-auto py-6">
-                {/* ul relativo para contener la animación absoluta */}
-                <ul className="relative flex flex-col gap-2 px-3">
-                    
-                    {/* LA MAGIA: Caja de fondo hundido que se desliza */}
-                    {activeIndex >= 0 && (
-                        <div 
-                            className="absolute left-3 right-3 h-12 bg-slate-100 rounded-xl shadow-[inset_0_3px_8px_rgba(0,0,0,0.07),inset_0_1px_3px_rgba(0,0,0,0.04)] border border-slate-200/60 transition-transform duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-0"
-                            style={{ 
-                                // Cada 'li' mide 48px (h-12) + 8px de gap (gap-2) = 56px de salto exacto
-                                transform: `translateY(${activeIndex * 56}px)` 
-                            }}
-                        />
-                    )}
+          {/* Botón Hamburguesa (Móvil) */}
+          <div className="flex lg:hidden">
+            <HamburgerMenu
+              isOpen={isMobileMenuOpen}
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            />
+          </div>
+        </div>
+      </div>
 
-                    {NAV_LINKS.map((link) => {
-                        const isActive = location.pathname === link.path;
-                        const Icon = link.icon;
+      {/* Menú Desplegable Móvil */}
+      {isMobileMenuOpen && (
+        <nav className="lg:hidden bg-slate-800 border-t border-slate-700 px-3 pt-2 pb-4 space-y-1">
+          {visibleLinks.map((link) => {
+            const Icon = link.icon;
+            const isActive = location.pathname === link.path;
+            return (
+              <Link
+                key={link.path}
+                to={link.path}
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-base font-medium ${
+                  isActive
+                    ? "bg-blue-600 text-white"
+                    : "text-slate-300 hover:bg-slate-700 hover:text-white"
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                {link.label}
+              </Link>
+            );
+          })}
 
-                        return (
-                            // z-10 para que el texto y clic queden por encima de la caja animada
-                            <li key={link.path} className="relative z-10 h-12">
-                                <Link
-                                    to={link.path}
-                                    className={`flex items-center gap-3 px-4 h-full rounded-xl transition-colors duration-200 ${
-                                        isActive 
-                                        ? 'text-emerald-700 font-bold' 
-                                        : 'text-slate-500 font-medium hover:text-emerald-600 hover:bg-slate-50 hover:shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)]' 
-                                    }`}
-                                >
-                                    {Icon && <Icon size={20} strokeWidth={isActive ? 2.5 : 2} />}
-                                    <span>{link.label}</span>
-                                </Link>
-                            </li>
-                        );
-                    })}
-                </ul>
-            </nav>
-
-            {/* Pie del Sidebar */}
-            <div className="p-4 border-t border-slate-100 flex justify-center pb-6 shrink-0">
-                <LogoutButton/>
+          <div className="pt-4 mt-2 border-t border-slate-700">
+            <div className="flex items-center gap-3 px-3 py-2 mb-2">
+              <div className="bg-slate-700 p-2 rounded-full">
+                <User className="w-5 h-5 text-blue-400" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-400">Usuario activo</p>
+                <p className="text-sm font-bold text-white">{username}</p>
+              </div>
             </div>
-        </aside>
-    );
+            <LogoutButton className="w-full justify-center bg-red-600/10 text-red-400 hover:bg-red-600 hover:text-white py-2" />
+          </div>
+        </nav>
+      )}
+    </header>
+  );
 };

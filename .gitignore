@@ -4,6 +4,9 @@
 .DS_Store
 Thumbs.db
 
+videos_gondolas/
+.videos_gondolas/
+
 # --- BACKEND (Django) ---
 backend/venv/
 backend/.env
@@ -26,3 +29,11 @@ frontend/stats.html
 
 # --- DOCKER ---
 .docker/
+
+*.sqlite3
+db.sqlite3
+
+backend/videos_gondola/
+*.MOV
+*.mov
+*.mp4

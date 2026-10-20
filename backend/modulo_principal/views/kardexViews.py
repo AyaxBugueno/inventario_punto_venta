@@ -6,6 +6,7 @@ from modulo_principal.utils.pagination import EstándarPagination
 from modulo_principal.models.kardex import MovimientoKardex
 from modulo_principal.serializers import MovimientoKardexSerializer
 from modulo_principal.services.kardexservices.kardexservices import KardexService
+from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin
 
 
 class MovimientoKardexViewSet(viewsets.ReadOnlyModelViewSet):
@@ -23,6 +24,17 @@ class MovimientoKardexViewSet(viewsets.ReadOnlyModelViewSet):
     }
     ordering_fields = ['fecha']
     ordering = ['-fecha']
+
+
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            # Solo los administradores pueden crear, editar o borrar categorías
+            permission_classes = [IsAuthenticated, EsAdministrador]
+        else:
+            # Ambos roles pueden listar (list) o ver un producto específico (retrieve)
+            permission_classes = [IsAuthenticated, EsVendedorOAdmin]
+            
+        return [permission() for permission in permission_classes]
 
     def get_queryset(self):
         return KardexService.listar_movimientos()

@@ -8,6 +8,7 @@ from ..serializers import SesionCajaSerializer
 from django.db.models.functions import Coalesce
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
+from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin
 
 
 
@@ -20,6 +21,17 @@ class CajaActivaView(APIView):
     POST: Abre una nueva sesión de caja.
     """
     permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        # En APIView usamos self.request.method en mayúsculas
+        if self.request.method == 'POST':
+            # Solo los administradores pueden abrir una caja (crear sesión)
+            permission_classes = [IsAuthenticated, EsAdministrador]
+        else:
+            # Ambos roles pueden consultar si hay una caja activa (GET)
+            permission_classes = [IsAuthenticated, EsVendedorOAdmin]
+            
+        return [permission() for permission in permission_classes]
 
     def get(self, request):
         caja_abierta = SesionCaja.objects.filter(esta_abierta=True).first()

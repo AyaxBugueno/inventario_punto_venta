@@ -8,6 +8,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/',include('modulo_principal.urls')),
     path('api/', include('punto_venta.urls')),
+    path('api/', include('gondolas.urls')),
     
     #vistas de sesión
     path('api/csrf/', CSRFTokenView.as_view(), name='csrf-token'),

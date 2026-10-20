@@ -9,6 +9,7 @@ from ..models import Venta, DetalleVenta,SesionCaja
 from ..serializers import VentaSerializer
 from modulo_principal.models import Producto 
 from rest_framework.pagination import PageNumberPagination
+from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin
 
 
 
@@ -18,7 +19,7 @@ from rest_framework.pagination import PageNumberPagination
 
 
 class VentaViewSet(viewsets.ModelViewSet):
-    # En producción deberías usar IsAuthenticated
+   
     permission_classes = [IsAuthenticated]
     
     serializer_class = VentaSerializer
@@ -38,6 +39,16 @@ class VentaViewSet(viewsets.ModelViewSet):
     ordering = ['-fecha'] 
 
     http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            # Solo los administradores pueden crear, editar o borrar categorías
+            permission_classes = [IsAuthenticated, EsAdministrador]
+        else:
+            # Ambos roles pueden listar (list) o ver un producto específico (retrieve)
+            permission_classes = [IsAuthenticated, EsVendedorOAdmin]
+            
+        return [permission() for permission in permission_classes]
 
     @transaction.atomic # 🛡️ Lógica ACID activada
     def create(self, request, *args, **kwargs):
@@ -64,7 +75,7 @@ class VentaViewSet(viewsets.ModelViewSet):
 
         from django.contrib.auth import get_user_model
         User = get_user_model()
-        usuario_actual = request.user if request.user.is_authenticated else User.objects.first()
+        usuario_actual = request.user # Asume que tienes autenticación configurada y el usuario está en request.user
 
         try:
             # 2. Crear la Venta (Cabecera)

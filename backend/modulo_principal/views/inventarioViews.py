@@ -10,6 +10,10 @@ from modulo_principal.serializers import ProductoSerializer, CategoriaSerializer
 from modulo_principal.services.inventarioservices.categoriaservices import CategoriaService
 from modulo_principal.services.inventarioservices.productoservices import ProductoService
 from django.http import Http404
+from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin
+
+
+
 
 class CategoriaViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
@@ -24,13 +28,24 @@ class CategoriaViewSet(viewsets.ModelViewSet):
     filterset_fields = {'activo': ['exact'], 'nombre': ['exact']}
     ordering_fields = ['nombre', 'descripcion']
 
+    # Funcion para manejar los permisos de cada acción (list, create, update, destroy)
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            # Solo los administradores pueden crear, editar o borrar categorías
+            permission_classes = [IsAuthenticated, EsAdministrador]
+        else:
+            # Ambos roles pueden listar (list) o ver un producto específico (retrieve)
+            permission_classes = [IsAuthenticated, EsVendedorOAdmin]
+            
+        return [permission() for permission in permission_classes]
+
     def get_queryset(self):
         """Sobrescribe la obtención de la lista completa usando el servicio."""
         return CategoriaService.listar_categorias()
 
     def get_object(self):
         """Sobrescribe la obtención de una instancia específica (ej. GET /categorias/1/)."""
-        lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+        lookup_url_kwarg= self.lookup_url_kwarg or self.lookup_field
         categoria_id = self.kwargs.get(lookup_url_kwarg)
         
         # Uso del método del servicio
@@ -90,6 +105,17 @@ class ProductoViewSet(viewsets.ModelViewSet):
     search_fields = ['nombre', 'codigo_serie', 'descripcion', 'categoria__nombre']
     filterset_fields = {'activo': ['exact'], 'categoria': ['exact']}
     ordering_fields = ['nombre', 'precio_venta', 'stock_actual']
+
+
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            # Solo los administradores pueden crear, editar o borrar categorías
+            permission_classes = [IsAuthenticated, EsAdministrador]
+        else:
+            # Ambos roles pueden listar (list) o ver un producto específico (retrieve)
+            permission_classes = [IsAuthenticated, EsVendedorOAdmin]
+            
+        return [permission() for permission in permission_classes]
 
     def get_queryset(self):
         """Usa el servicio para listar con los optimizadores (select_related)."""

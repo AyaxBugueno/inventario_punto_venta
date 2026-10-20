@@ -4,7 +4,6 @@ from rest_framework import serializers
 class UsuarioListaSerializer(serializers.ModelSerializer):
     class Meta:
         model = UsuarioCustom
-
         fields = [
             'id', 
             'username', 
@@ -12,12 +11,12 @@ class UsuarioListaSerializer(serializers.ModelSerializer):
             'first_name', 
             'last_name',  
             'rut',   
-            'is_active'     
+            'is_active',
+            'rol'  # <- Campo expuesto para que React sepa qué permisos renderizar
         ]
 
 
 class UsuarioRegistroSerializer(serializers.ModelSerializer):
-    
     password = serializers.CharField(
         write_only=True, 
         required=True, 
@@ -26,12 +25,12 @@ class UsuarioRegistroSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UsuarioCustom
-        fields = ['username', 'email', 'password', 'rut']
+        fields = ['username', 'email', 'password', 'rut', 'rol'] # <- Permitimos asignar rol al crear
 
     def create(self, validated_data):
-       
         password = validated_data.pop('password', None)
         
+        # El modelo aplicará automáticamente el default='VEND' si no se envía el rol
         instance = self.Meta.model(**validated_data)
         
         if password is not None:

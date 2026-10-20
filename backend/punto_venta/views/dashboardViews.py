@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from ..models import Venta, DetalleVenta,SesionCaja
 from django.db.models.functions import ExtractHour
 from django.shortcuts import get_object_or_404
+from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin
 
 
 
@@ -22,6 +23,17 @@ class DashboardDiaView(APIView):
     """
     permission_classes = [IsAuthenticated]
 
+    def get_permissions(self):
+        # En APIView usamos self.request.method en mayúsculas
+        if self.request.method == 'POST':
+            # Solo los administradores pueden abrir una caja (crear sesión)
+            permission_classes = [IsAuthenticated, EsAdministrador]
+        else:
+            # Ambos roles pueden consultar si hay una caja activa (GET)
+            permission_classes = [IsAuthenticated, EsVendedorOAdmin]
+            
+        return [permission() for permission in permission_classes]
+    
     def get(self, request):
         # 1. ¿Queremos ver una caja histórica o la actual?
         sesion_id = request.query_params.get('sesion_id')
