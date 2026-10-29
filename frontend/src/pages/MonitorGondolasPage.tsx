@@ -1,5 +1,6 @@
 // frontend/src/pages/MonitorGondolasPage.tsx
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { MainTemplate } from "../components/templates/MainTemplate";
 import {
   gondolaService,
@@ -17,6 +18,7 @@ import {
   TrendingDown,
   Activity,
   Radio,
+  PencilRuler,
 } from "lucide-react";
 
 const ESTILO_SLOT_CLARO: Record<string, string> = {
@@ -34,6 +36,10 @@ const BADGE_ESTADO: Record<string, string> = {
   DESORDEN: "bg-orange-500 text-white",
   MAL_UBICADO: "bg-purple-600 text-white",
 };
+
+// Video en vivo (MJPEG) que emite el propio worker. Si no está disponible, el monitor
+// cae solo al frame por polling de siempre. Para otra dirección: VITE_STREAM_URL en frontend/.env
+const STREAM_URL: string = import.meta.env.VITE_STREAM_URL ?? "http://localhost:8765/stream";
 
 // Colores de las zonas (ROI) dibujadas sobre el frame
 const COLOR_ROI: Record<string, string> = {
@@ -55,6 +61,7 @@ export const MonitorGondolasPage: React.FC = () => {
   // Frame real que analizó el worker YOLO
   const [frameTick, setFrameTick] = useState<number>(() => Date.now());
   const [frameError, setFrameError] = useState<boolean>(false);
+  const [usarStream, setUsarStream] = useState<boolean>(true);
   const [mostrarROI, setMostrarROI] = useState<boolean>(true);
 
   const cargarDatos = async () => {
@@ -81,7 +88,14 @@ export const MonitorGondolasPage: React.FC = () => {
     return () => clearInterval(timer);
   }, [gondolaSeleccionada]);
 
-  // Refresca el frame una vez por segundo
+  // Si el stream no responde, se usa el frame por polling y se reintenta el stream cada 5 s
+  useEffect(() => {
+    if (usarStream) return;
+    const t = setTimeout(() => setUsarStream(true), 5000);
+    return () => clearTimeout(t);
+  }, [usarStream]);
+
+  // Refresca el frame una vez por segundo (solo se usa cuando no hay stream)
   useEffect(() => {
     const timer = setInterval(() => setFrameTick(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -251,6 +265,17 @@ export const MonitorGondolasPage: React.FC = () => {
                   {conSenal ? "Worker en línea" : "SIN SEÑAL"}
                 </span>
 
+                {gondolaActiva && (
+                  <Link
+                    to={`/gondolas/${gondolaActiva.id}/planograma`}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
+                    title="Cambiar el tamaño, la posición y el producto de cada zona del planograma"
+                  >
+                    <PencilRuler className="w-3.5 h-3.5" />
+                    Modificar planograma
+                  </Link>
+                )}
+
                 <button
                   onClick={() => setMostrarROI(!mostrarROI)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold transition cursor-pointer"
@@ -272,10 +297,13 @@ export const MonitorGondolasPage: React.FC = () => {
                 // queden exactamente sobre el frame (coordenadas normalizadas 0..1).
                 <div className="relative w-fit max-w-full">
                   <img
-                    src={gondolaService.getFrameUrl(gondolaActiva.id, frameTick)}
-                    alt="Último frame analizado por YOLO"
+                    src={usarStream ? STREAM_URL : gondolaService.getFrameUrl(gondolaActiva.id, frameTick)}
+                    alt="Video en vivo de la góndola"
                     onLoad={() => setFrameError(false)}
-                    onError={() => setFrameError(true)}
+                    onError={() => {
+                      setFrameError(true);
+                      setUsarStream(false);
+                    }}
                     className={`block max-h-[70vh] w-auto max-w-full ${
                       frameError ? "hidden" : ""
                     }`}

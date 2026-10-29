@@ -8,11 +8,14 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import frames
+from modulo_principal.utils.permissions import EsAdministrador
+
+from . import frames, planogramas
 from .models import Gondola, AlertaVisual, MetricaQuiebre
 from .permissions import TieneClaveDispositivo
 from .serializers import (
-    GondolaMonitorSerializer, AlertaVisualSerializer, SnapshotIngestaSerializer
+    GondolaMonitorSerializer, AlertaVisualSerializer, SnapshotIngestaSerializer,
+    PlanogramaEditorSerializer, PlanogramaBorradorInputSerializer,
 )
 from .services import MotorAlertasVisionService, EstimadorPerdidasService
 
@@ -87,6 +90,77 @@ class GondolaViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Gondola.objects.select_related('categoria').all()
     serializer_class = GondolaMonitorSerializer
     permission_classes = [IsAuthenticated]
+
+    ACCIONES_SOLO_ADMIN = ('planograma_editor', 'publicar_planograma')
+
+    def get_permissions(self):
+        # Ver góndolas y frames: cualquier usuario autenticado. Editar planogramas: solo ADMIN.
+        if self.action in self.ACCIONES_SOLO_ADMIN:
+            return [IsAuthenticated(), EsAdministrador()]
+        return super().get_permissions()
+
+    @staticmethod
+    def _estado_editor(gondola):
+        vigente = gondola.planogramas.filter(estado='VIGENTE').first()
+        borrador = gondola.planogramas.filter(estado='BORRADOR').first()
+        return {
+            'gondola': {'id': gondola.id, 'codigo': gondola.codigo, 'nombre': gondola.nombre},
+            'vigente': PlanogramaEditorSerializer(planogramas.cargar_planograma(vigente.pk)).data if vigente else None,
+            'borrador': PlanogramaEditorSerializer(planogramas.cargar_planograma(borrador.pk)).data if borrador else None,
+        }
+
+    @action(detail=True, methods=['get', 'post', 'put', 'delete'], url_path='planograma-editor',
+            pagination_class=None)
+    def planograma_editor(self, request, pk=None):
+        """
+        Editor de planograma (solo ADMIN).
+          GET    -> {vigente, borrador}
+          POST   -> abre el borrador (copia del vigente) o devuelve el existente
+          PUT    -> guarda el borrador (reemplaza todas sus zonas)
+          DELETE -> descarta el borrador
+        """
+        gondola = self.get_object()
+
+        if request.method == 'GET':
+            return Response(self._estado_editor(gondola))
+
+        try:
+            if request.method == 'POST':
+                _, creado = planogramas.crear_o_obtener_borrador(gondola.pk)
+                return Response(
+                    self._estado_editor(gondola),
+                    status=status.HTTP_201_CREATED if creado else status.HTTP_200_OK,
+                )
+
+            if request.method == 'PUT':
+                entrada = PlanogramaBorradorInputSerializer(data=request.data)
+                entrada.is_valid(raise_exception=True)
+                datos = entrada.validated_data
+                planogramas.guardar_borrador(
+                    gondola.pk,
+                    datos['umbral_apertura_snapshots'],
+                    datos['umbral_cierre_snapshots'],
+                    [dict(s) for s in datos['slots']],
+                )
+                return Response(self._estado_editor(gondola))
+
+            planogramas.descartar_borrador(gondola.pk)  # DELETE
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except planogramas.PlanogramaError as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['post'], url_path='publicar-planograma')
+    def publicar_planograma(self, request, pk=None):
+        """Publica el borrador como planograma vigente (solo ADMIN)."""
+        gondola = self.get_object()
+        try:
+            publicado, cerradas = planogramas.publicar_borrador(gondola.pk, request.user)
+        except planogramas.PlanogramaError as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        respuesta = self._estado_editor(gondola)
+        respuesta['version_publicada'] = publicado.version
+        respuesta['alertas_cerradas'] = cerradas
+        return Response(respuesta)
 
     @action(detail=True, methods=['get'], url_path='frame_actual')
     def frame_actual(self, request, pk=None):

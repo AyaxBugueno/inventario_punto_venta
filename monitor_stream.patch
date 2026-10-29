@@ -1,0 +1,56 @@
+diff --git a/frontend/src/pages/MonitorGondolasPage.tsx b/frontend/src/pages/MonitorGondolasPage.tsx
+index bf5ad29..cc894c7 100644
+--- a/frontend/src/pages/MonitorGondolasPage.tsx
++++ b/frontend/src/pages/MonitorGondolasPage.tsx
+@@ -37,6 +37,10 @@ const BADGE_ESTADO: Record<string, string> = {
+   MAL_UBICADO: "bg-purple-600 text-white",
+ };
+ 
++// Video en vivo (MJPEG) que emite el propio worker. Si no está disponible, el monitor
++// cae solo al frame por polling de siempre. Para otra dirección: VITE_STREAM_URL en frontend/.env
++const STREAM_URL: string = import.meta.env.VITE_STREAM_URL ?? "http://localhost:8765/stream";
++
+ // Colores de las zonas (ROI) dibujadas sobre el frame
+ const COLOR_ROI: Record<string, string> = {
+   OK: "border-emerald-400 bg-emerald-400/10",
+@@ -57,6 +61,7 @@ export const MonitorGondolasPage: React.FC = () => {
+   // Frame real que analizó el worker YOLO
+   const [frameTick, setFrameTick] = useState<number>(() => Date.now());
+   const [frameError, setFrameError] = useState<boolean>(false);
++  const [usarStream, setUsarStream] = useState<boolean>(true);
+   const [mostrarROI, setMostrarROI] = useState<boolean>(true);
+ 
+   const cargarDatos = async () => {
+@@ -83,7 +88,14 @@ export const MonitorGondolasPage: React.FC = () => {
+     return () => clearInterval(timer);
+   }, [gondolaSeleccionada]);
+ 
+-  // Refresca el frame una vez por segundo
++  // Si el stream no responde, se usa el frame por polling y se reintenta el stream cada 5 s
++  useEffect(() => {
++    if (usarStream) return;
++    const t = setTimeout(() => setUsarStream(true), 5000);
++    return () => clearTimeout(t);
++  }, [usarStream]);
++
++  // Refresca el frame una vez por segundo (solo se usa cuando no hay stream)
+   useEffect(() => {
+     const timer = setInterval(() => setFrameTick(Date.now()), 1000);
+     return () => clearInterval(timer);
+@@ -285,10 +297,13 @@ export const MonitorGondolasPage: React.FC = () => {
+                 // queden exactamente sobre el frame (coordenadas normalizadas 0..1).
+                 <div className="relative w-fit max-w-full">
+                   <img
+-                    src={gondolaService.getFrameUrl(gondolaActiva.id, frameTick)}
+-                    alt="Último frame analizado por YOLO"
++                    src={usarStream ? STREAM_URL : gondolaService.getFrameUrl(gondolaActiva.id, frameTick)}
++                    alt="Video en vivo de la góndola"
+                     onLoad={() => setFrameError(false)}
+-                    onError={() => setFrameError(true)}
++                    onError={() => {
++                      setFrameError(true);
++                      setUsarStream(false);
++                    }}
+                     className={`block max-h-[70vh] w-auto max-w-full ${
+                       frameError ? "hidden" : ""
+                     }`}

@@ -9,7 +9,8 @@ import POSPage from './pages/POSpage';
 import CategoriasPage from './pages/CategoriaPage';
 import DashboardPage from './pages/DashboardPage';
 import HistorialVentasPage from './pages/HistorialVentasPage';
-import { MonitorGondolasPage } from './pages/MonitorGondolasPage'; // Asegúrate de tener esta página creada
+import { MonitorGondolasPage } from './pages/MonitorGondolasPage';
+import { PlanogramaEditorPage } from './pages/PlanogramaEditorPage'; // Asegúrate de tener esta página creada
 // Importamos el almacén global de Zustand y los Roles tipados
 import { useAuthStore } from './store/useAuthStore'; 
 import { UserRole } from './domain/models/Usuario';
@@ -109,6 +110,7 @@ function App() {
           <Route path='/productos' element={<ProductosPage />} />
           <Route path='/categorias' element={<CategoriasPage />} />
           <Route path='/gondolas' element={<MonitorGondolasPage />} />
+          <Route path='/gondolas/:gondolaId/planograma' element={<PlanogramaEditorPage />} />
         </Route>
 
         {/* Redirección de la raíz del sitio */}

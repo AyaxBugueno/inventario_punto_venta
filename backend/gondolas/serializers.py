@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from modulo_principal.models import Producto
 from .models import Gondola, Planograma, PlanogramaSlot, SlotEstado, AlertaVisual, MetricaQuiebre
 from .services import EstimadorPerdidasService
 
@@ -101,3 +102,59 @@ class DeteccionItemInputSerializer(serializers.Serializer):
 class SnapshotIngestaSerializer(serializers.Serializer):
     gondola_codigo = serializers.CharField()
     detections = DeteccionItemInputSerializer(many=True)
+
+
+# ---------------------------------------------------------------------------
+# Editor de planogramas
+# ---------------------------------------------------------------------------
+LADO_MINIMO = 0.02  # una zona no puede medir menos del 2% del ancho/alto del frame
+
+
+class SlotEditorSerializer(serializers.ModelSerializer):
+    """Lectura de una zona para el editor (sin estado en vivo)."""
+    producto_nombre = serializers.CharField(source='producto_esperado.nombre', read_only=True)
+    producto_codigo = serializers.CharField(source='producto_esperado.codigo_serie', read_only=True)
+    stock_actual = serializers.IntegerField(source='producto_esperado.stock_actual', read_only=True)
+
+    class Meta:
+        model = PlanogramaSlot
+        fields = [
+            'id', 'nivel', 'posicion', 'producto_esperado', 'producto_nombre',
+            'producto_codigo', 'stock_actual', 'facing_esperado', 'minimo_visible',
+            'roi_x_min', 'roi_y_min', 'roi_x_max', 'roi_y_max',
+        ]
+
+
+class PlanogramaEditorSerializer(serializers.ModelSerializer):
+    slots = SlotEditorSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Planograma
+        fields = [
+            'id', 'version', 'estado', 'umbral_apertura_snapshots',
+            'umbral_cierre_snapshots', 'publicado_en', 'slots',
+        ]
+
+
+class SlotEditorInputSerializer(serializers.Serializer):
+    """Una zona tal como la envía el editor. nivel/posicion se derivan en el servidor."""
+    producto_esperado = serializers.PrimaryKeyRelatedField(queryset=Producto.objects.all())
+    facing_esperado = serializers.IntegerField(min_value=1, max_value=20, default=1)
+    minimo_visible = serializers.IntegerField(min_value=1, max_value=20, default=1)
+    roi_x_min = serializers.FloatField(min_value=0.0, max_value=1.0)
+    roi_y_min = serializers.FloatField(min_value=0.0, max_value=1.0)
+    roi_x_max = serializers.FloatField(min_value=0.0, max_value=1.0)
+    roi_y_max = serializers.FloatField(min_value=0.0, max_value=1.0)
+
+    def validate(self, attrs):
+        if attrs['roi_x_max'] - attrs['roi_x_min'] < LADO_MINIMO:
+            raise serializers.ValidationError('Una zona es demasiado angosta (mínimo 2% del ancho).')
+        if attrs['roi_y_max'] - attrs['roi_y_min'] < LADO_MINIMO:
+            raise serializers.ValidationError('Una zona es demasiado baja (mínimo 2% del alto).')
+        return attrs
+
+
+class PlanogramaBorradorInputSerializer(serializers.Serializer):
+    umbral_apertura_snapshots = serializers.IntegerField(min_value=1, max_value=60, default=3)
+    umbral_cierre_snapshots = serializers.IntegerField(min_value=1, max_value=60, default=2)
+    slots = SlotEditorInputSerializer(many=True, allow_empty=True, max_length=60)
