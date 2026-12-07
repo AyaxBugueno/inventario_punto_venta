@@ -113,7 +113,7 @@ class Command(BaseCommand):
         gondola_g1, _ = Gondola.objects.update_or_create(
             codigo="G-01",
             defaults={
-                "nombre": "Góndola Abarrotes Prototipo (Visión Activa)",
+                "nombre": "Góndola Abarrotes",
                 "categoria": cat_abarrotes,
                 "ubicacion": "Pasillo 1 - Cabecera Norte",
                 "activa": True,

@@ -1,5 +1,8 @@
 import api from "../api/axios";
 
+/** Qué alcanza a ver la cámara en la zona: toda la profundidad o solo el frente. */
+export type Visibilidad = "COMPLETA" | "FRONTAL";
+
 export interface SlotEditor {
   id: number;
   nivel: number;
@@ -10,6 +13,7 @@ export interface SlotEditor {
   stock_actual: number;
   facing_esperado: number;
   minimo_visible: number;
+  visibilidad: Visibilidad;
   roi_x_min: number;
   roi_y_min: number;
   roi_x_max: number;
@@ -42,6 +46,7 @@ export interface SlotPayload {
   producto_esperado: number;
   facing_esperado: number;
   minimo_visible: number;
+  visibilidad: Visibilidad;
   roi_x_min: number;
   roi_y_min: number;
   roi_x_max: number;

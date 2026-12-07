@@ -10,7 +10,7 @@ from modulo_principal.serializers import ProductoSerializer, CategoriaSerializer
 from modulo_principal.services.inventarioservices.categoriaservices import CategoriaService
 from modulo_principal.services.inventarioservices.productoservices import ProductoService
 from django.http import Http404
-from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin
+from modulo_principal.utils.permissions import EsAdministrador, EsVendedorOAdmin, EsJefaturaOAdmin
 
 
 
@@ -109,7 +109,7 @@ class ProductoViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            # Solo los administradores pueden crear, editar o borrar categorías
+            # El catálogo viene del ERP: lo mantiene Administración / TI (la jefatura lo consulta)
             permission_classes = [IsAuthenticated, EsAdministrador]
         else:
             # Ambos roles pueden listar (list) o ver un producto específico (retrieve)

@@ -1,12 +1,12 @@
 // store/useAuthStore.ts
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { User } from '../types/auth';
+import type { Usuario } from '../domain/models/Usuario';
 
 interface AuthState {
-  user: User | null;
+  user: Usuario | null;
   isAuthenticated: boolean;
-  login: (user: User) => void;
+  login: (user: Usuario) => void;
   logout: () => void;
 }
 
@@ -17,7 +17,7 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       login: (user) => set({ user, isAuthenticated: true }),
       logout: () => {
-        localStorage.removeItem('auth-storage'); // Corregido al nombre de tu storage
+        localStorage.removeItem('auth-storage');
         set({ user: null, isAuthenticated: false });
       },
     }),

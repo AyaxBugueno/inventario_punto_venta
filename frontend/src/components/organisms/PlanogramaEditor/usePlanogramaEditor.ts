@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useReducer } from "react";
-import type { PlanogramaEditor, SlotPayload } from "../../../services/planograma.service";
+import type { PlanogramaEditor, SlotPayload, Visibilidad } from "../../../services/planograma.service";
 import { redondear, type Rect } from "./geometry";
 
 /** Una zona del planograma tal como se edita en pantalla (coordenadas normalizadas). */
@@ -11,6 +11,7 @@ export interface Zona extends Rect {
   stock: number | null;
   facing: number;
   minimo: number;
+  visibilidad: Visibilidad;
 }
 
 export interface Umbrales {
@@ -49,7 +50,7 @@ const VENTANA_AGRUPAR_MS = 900;
 const serializar = (i: Instantanea) =>
   JSON.stringify([
     i.umbrales,
-    i.zonas.map((z) => [z.productoId, z.facing, z.minimo, z.x0, z.y0, z.x1, z.y1]),
+    i.zonas.map((z) => [z.productoId, z.facing, z.minimo, z.visibilidad, z.x0, z.y0, z.x1, z.y1]),
   ]);
 
 const vacia: Instantanea = { zonas: [], umbrales: { apertura: 3, cierre: 2 } };
@@ -160,6 +161,7 @@ export function zonaDesdeServidor(s: PlanogramaEditor["slots"][number]): Zona {
     stock: s.stock_actual,
     facing: s.facing_esperado,
     minimo: s.minimo_visible,
+    visibilidad: s.visibilidad ?? "COMPLETA",
     x0: s.roi_x_min,
     y0: s.roi_y_min,
     x1: s.roi_x_max,
@@ -176,6 +178,8 @@ export function zonaNueva(rect: Rect): Zona {
     stock: null,
     facing: 1,
     minimo: 1,
+    // Por defecto: la franja superior se ve completa; más abajo, la cámara solo ve el frente
+    visibilidad: rect.y0 < 0.3 ? "COMPLETA" : "FRONTAL",
     ...rect,
   };
 }
@@ -189,6 +193,7 @@ export function aPayload(zonas: Zona[]): SlotPayload[] {
             producto_esperado: z.productoId,
             facing_esperado: z.facing,
             minimo_visible: z.minimo,
+            visibilidad: z.visibilidad,
             roi_x_min: redondear(z.x0),
             roi_y_min: redondear(z.y0),
             roi_x_max: redondear(z.x1),

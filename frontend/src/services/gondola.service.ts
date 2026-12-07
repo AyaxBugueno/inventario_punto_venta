@@ -11,6 +11,7 @@ export interface SlotEstadoVivo {
   precio_venta: string;
   facing_esperado: number;
   minimo_visible: number;
+  visibilidad: "COMPLETA" | "FRONTAL";
   // Zona del planograma en coordenadas normalizadas (0..1) sobre el frame
   roi_x_min: number;
   roi_y_min: number;
@@ -32,6 +33,7 @@ export interface GondolaMonitor {
   ultimo_latido: string | null;
   alertas_activas_count: number;
   slots: SlotEstadoVivo[];
+  planograma: { version: number | null; publicado_en: string | null; tiene_borrador: boolean };
 }
 
 export interface AlertaVisualItem {
@@ -67,7 +69,32 @@ export interface ResumenImpacto {
   minutos_totales_quiebre_hoy: number;
 }
 
+export interface AlertaHistorial {
+  id: number;
+  gondola: number;
+  gondola_codigo: string;
+  gondola_nombre: string;
+  nivel_slot: number;
+  posicion_slot: number;
+  producto_nombre: string;
+  tipo: "QUIEBRE" | "QUIEBRE_PARCIAL" | "DESORDEN" | "MAL_UBICADO";
+  estado: "RESUELTA" | "DESCARTADA";
+  detectada_en: string;
+  tomada_en: string | null;
+  resuelta_en: string | null;
+  duracion_minutos: number | null;
+  tomada_por_nombre: string | null;
+  resuelta_por_nombre: string | null;
+  motivo_descarte: string;
+  resultado: "" | "CORREGIDO" | "FRENTEADO" | "AUTO" | "FALSO_POSITIVO" | "FALSO_NEGATIVO" | "SIN_STOCK";
+  origen: "SISTEMA" | "MANUAL";
+}
+
 export const gondolaService = {
+  getHistorial: async (params: { dias: number; tipo?: string; estado?: string; gondola?: number }): Promise<AlertaHistorial[]> => {
+    const { data } = await api.get("/alertas/historial/", { params });
+    return data;
+  },
   getGondolas: async (): Promise<GondolaMonitor[]> => {
     const { data } = await api.get("/gondolas/");
     return Array.isArray(data) ? data : data.results || [];
@@ -86,16 +113,25 @@ export const gondolaService = {
     const { data } = await api.post(`/alertas/${id}/tomar/`);
     return data;
   },
-  resolverAlerta: async (id: number) => {
-    const { data } = await api.post(`/alertas/${id}/resolver/`);
+  /** resultado "FRENTEADO": había producto atrás y bastó con traerlo al frente. */
+  resolverAlerta: async (id: number, resultado: "CORREGIDO" | "FRENTEADO" = "CORREGIDO") => {
+    const { data } = await api.post(`/alertas/${id}/resolver/`, { resultado });
     return data;
   },
+  sinStock: async (id: number) => (await api.post(`/alertas/${id}/sin-stock/`)).data,
+  reportarNoDetectado: async (p: { gondola: number; nivel: number; posicion: number; tipo: string; corregido: boolean }) =>
+    (await api.post("/alertas/reportar/", p)).data,
   descartarAlerta: async (id: number, motivo: string) => {
     const { data } = await api.post(`/alertas/${id}/descartar/`, { motivo });
     return data;
   },
   // URL del último frame que analizó el worker (con las cajas de YOLO).
   // `tick` fuerza al navegador a pedir una imagen nueva en cada refresco.
+  // Captura congelada que confirmó la alerta (no cambia con el video)
+  getEvidenciaUrl: (alertaId: number): string => {
+    const base = (api.defaults.baseURL || "/api").replace(/\/$/, "");
+    return `${base}/alertas/${alertaId}/evidencia/`;
+  },
   getFrameUrl: (gondolaId: number, tick: number): string => {
     const base = (api.defaults.baseURL || "/api").replace(/\/$/, "");
     return `${base}/gondolas/${gondolaId}/frame_actual/?t=${tick}`;

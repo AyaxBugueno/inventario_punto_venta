@@ -4,6 +4,7 @@ import {
   ArrowLeft, Grid3x3, Image as ImageIcon, Magnet, RefreshCw, Redo2, Rocket, Save, Undo2, TriangleAlert,
 } from "lucide-react";
 import { MainTemplate } from "../components/templates/MainTemplate";
+import { useAuthStore } from "../store/useAuthStore";
 import {
   ListaZonas, PanelSensibilidad, PlanogramaCanvas, SlotInspector,
   UMBRAL_SOLAPE, aPayload, asignarNiveles, mover, nuevoUid, solapamiento,
@@ -22,6 +23,7 @@ export function PlanogramaEditorPage() {
   const { gondolaId } = useParams();
   const id = Number(gondolaId);
   const navigate = useNavigate();
+  const esAdmin = useAuthStore((st) => st.user?.rol) === "ADMIN";
   const ed = usePlanogramaEditor();
   const { zonas, sucio, cargar, deshacer, rehacer } = ed;
 
@@ -137,7 +139,7 @@ export function PlanogramaEditorPage() {
     setGuardando(true);
     try {
       await planogramaService.publicar(id);
-      navigate("/gondolas");
+      navigate(`/gondolas/${id}`);
     } catch (err) {
       setError(mensajeError(err));
     } finally {
@@ -149,7 +151,7 @@ export function PlanogramaEditorPage() {
     if (!window.confirm("¿Descartar todos los cambios del borrador? El planograma vigente no se modifica.")) return;
     try {
       await planogramaService.descartarBorrador(id);
-      navigate("/gondolas");
+      navigate(`/gondolas/${id}`);
     } catch (err) {
       setError(mensajeError(err));
     }
@@ -157,7 +159,7 @@ export function PlanogramaEditorPage() {
 
   const volver = () => {
     if (sucio && !window.confirm("Hay cambios sin guardar. ¿Salir de todos modos?")) return;
-    navigate("/gondolas");
+    navigate(`/gondolas/${id}`);
   };
 
   const duplicar = useCallback(() => {
@@ -225,7 +227,7 @@ export function PlanogramaEditorPage() {
       <MainTemplate>
         <div className="mx-auto max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-center">
           <p className="mb-4 text-sm text-red-700">{error ?? "No se pudo abrir el editor."}</p>
-          <button className={botonBarra} onClick={() => navigate("/gondolas")}>Volver al monitor</button>
+          <button className={botonBarra} onClick={() => navigate(`/gondolas/${id}`)}>Volver a la góndola</button>
         </div>
       </MainTemplate>
     );
@@ -236,7 +238,7 @@ export function PlanogramaEditorPage() {
       {/* Barra superior */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button className={botonBarra} onClick={volver}><ArrowLeft className="h-4 w-4" /> Monitor</button>
+          <button className={botonBarra} onClick={volver}><ArrowLeft className="h-4 w-4" /> Góndola</button>
           <div>
             <h1 className="text-lg font-bold text-slate-800">
               Modificar planograma · {estado.gondola.codigo}
@@ -290,7 +292,7 @@ export function PlanogramaEditorPage() {
             <button className={`${botonBarra} ${cuadricula ? "!border-blue-400 !bg-blue-50 !text-blue-700" : ""}`} onClick={() => setCuadricula(!cuadricula)}>
               <Grid3x3 className="h-4 w-4" /> Cuadrícula
             </button>
-            <button className={botonBarra} onClick={() => setRefrescoFrame((n) => n + 1)} title="Carga el último frame que envió el worker">
+            <button className={botonBarra} onClick={() => setRefrescoFrame((n) => n + 1)} title="Carga la última imagen que envió la cámara">
               <RefreshCw className="h-4 w-4" /> Actualizar imagen
             </button>
             {!frame && <span className="inline-flex items-center gap-1 text-xs text-slate-500"><ImageIcon className="h-3.5 w-3.5" /> sin imagen</span>}
@@ -356,7 +358,7 @@ export function PlanogramaEditorPage() {
             <ListaZonas zonas={zonas} etiquetas={etiquetas} seleccionUid={seleccionUid} conSolape={conSolape} onSeleccionar={setSeleccionUid} />
           </div>
 
-          <PanelSensibilidad umbrales={ed.umbrales} onCambiar={ed.cambiarUmbrales} />
+          <PanelSensibilidad umbrales={ed.umbrales} onCambiar={ed.cambiarUmbrales} bloqueado={!esAdmin} />
         </aside>
       </div>
 

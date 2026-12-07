@@ -199,7 +199,7 @@ export function PlanogramaCanvas({
           />
         ) : (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-gradient-to-br from-slate-100 to-slate-300 p-6 text-center text-sm text-slate-500">
-            Aún no hay imagen de la cámara. Puedes dibujar las zonas igualmente; cuando el worker envíe un frame, pulsa «Actualizar imagen».
+            Aún no hay imagen de la cámara. Puedes dibujar las zonas igualmente; cuando la cámara envíe una imagen, pulsa «Actualizar imagen».
           </div>
         )}
 

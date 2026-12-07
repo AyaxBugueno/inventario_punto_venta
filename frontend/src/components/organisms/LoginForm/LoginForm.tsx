@@ -20,17 +20,17 @@ export const LoginForm = ({onLoginSuccess}:LoginFormProps) =>{
   return (
     <form 
       onSubmit={handleSubmit} 
-      className="flex flex-col gap-6 w-full max-w-sm p-8 bg-white border border-slate-200 rounded-lg shadow-sm"
+      className="flex flex-col gap-6 w-full p-8 bg-white border border-slate-200 rounded-2xl shadow-sm"
     >
-      <div className="flex flex-col space-y-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Iniciar Sesión</h1>
-        <p className="text-sm text-slate-500">Sistema de Inventario</p>
+      <div className="flex flex-col space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Iniciar sesión</h1>
+        <p className="text-sm text-slate-500">Ingresa con tu usuario de la sucursal</p>
       </div>
 
       <div className="flex flex-col gap-4">
         <FormField
           label="Nombre de Usuario"
-          placeholder="Ej: admin"
+          placeholder="Ej: jefatura"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           required
@@ -54,8 +54,8 @@ export const LoginForm = ({onLoginSuccess}:LoginFormProps) =>{
       )}
 
      
-      <Button type="submit" className="w-full" disabled={isLoading}>
-        {isLoading ? "Validando..." : "Ingresar"}
+      <Button type="submit" className="w-full bg-slate-900 hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900" disabled={isLoading}>
+        {isLoading ? "Validando…" : "Ingresar"}
       </Button>
     </form>
   );

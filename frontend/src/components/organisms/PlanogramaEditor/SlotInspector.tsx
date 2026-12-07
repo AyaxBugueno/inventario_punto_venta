@@ -83,12 +83,34 @@ export function SlotInspector({ zona, etiqueta, usados, onCambiar, onEliminar, o
             onChange={(e) => onCambiar({ facing: clamp(Math.round(numero(e.target.value)) || 1, 1, 20) }, "facing")} />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600" title="Con menos unidades visibles que esto se considera quiebre parcial">
+          <label className="mb-1 block text-xs font-medium text-slate-600" title="Con menos unidades visibles que esto se considera facing insuficiente">
             Mínimo visible
           </label>
           <input type="number" min={1} max={20} value={zona.minimo} className={campo}
             onChange={(e) => onCambiar({ minimo: clamp(Math.round(numero(e.target.value)) || 1, 1, 20) }, "minimo")} />
         </div>
+      </div>
+
+      <div>
+        <p className="mb-1 text-xs font-medium text-slate-600">Qué ve la cámara en esta zona</p>
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            ["COMPLETA", "Profundidad completa", "Nivel alto, sin repisa encima"],
+            ["FRONTAL", "Solo el frente", "Niveles bajos: el fondo no se ve"],
+          ] as const).map(([valor, titulo, ayuda]) => (
+            <button key={valor} type="button" onClick={() => onCambiar({ visibilidad: valor })}
+              className={`rounded-md border px-2 py-1.5 text-left transition ${zona.visibilidad === valor
+                ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>
+              <span className="block text-xs font-semibold">{titulo}</span>
+              <span className={`block text-[11px] ${zona.visibilidad === valor ? "text-slate-300" : "text-slate-500"}`}>{ayuda}</span>
+            </button>
+          ))}
+        </div>
+        {zona.visibilidad === "FRONTAL" && (
+          <p className="mt-1.5 text-[11px] text-slate-500">
+            Un frente vacío puede ser producto hundido: al reponedor se le pide frentear primero y reponer solo si no queda atrás.
+          </p>
+        )}
       </div>
 
       <div>
@@ -155,9 +177,11 @@ export function ListaZonas({ zonas, etiquetas, seleccionUid, conSolape, onSelecc
 interface SensibilidadProps {
   umbrales: Umbrales;
   onCambiar: (u: Umbrales, clave: string) => void;
+  /** Solo Administración / TI cambia la sensibilidad (afecta los falsos positivos) */
+  bloqueado?: boolean;
 }
 
-export function PanelSensibilidad({ umbrales, onCambiar }: SensibilidadProps) {
+export function PanelSensibilidad({ umbrales, onCambiar, bloqueado = false }: SensibilidadProps) {
   const fijar = (k: keyof Umbrales, v: string) =>
     onCambiar({ ...umbrales, [k]: clamp(Math.round(Number(v)) || 1, 1, 60) }, `umbral-${k}`);
   return (
@@ -166,18 +190,23 @@ export function PanelSensibilidad({ umbrales, onCambiar }: SensibilidadProps) {
         Sensibilidad de las alertas
       </summary>
       <div className="space-y-3 border-t border-slate-200 p-3">
+        {bloqueado && (
+          <p className="rounded bg-slate-50 px-2 py-1.5 text-[11px] text-slate-500">
+            Ajuste técnico: solo Administración / TI puede cambiarlo.
+          </p>
+        )}
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">Abrir alerta tras (lecturas seguidas)</span>
-          <input type="number" min={1} max={60} value={umbrales.apertura} className={campo}
+          <input type="number" min={1} max={60} value={umbrales.apertura} className={campo} disabled={bloqueado}
             onChange={(e) => fijar("apertura", e.target.value)} />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">Cerrarla tras (lecturas correctas)</span>
-          <input type="number" min={1} max={60} value={umbrales.cierre} className={campo}
+          <input type="number" min={1} max={60} value={umbrales.cierre} className={campo} disabled={bloqueado}
             onChange={(e) => fijar("cierre", e.target.value)} />
         </label>
         <p className="text-xs leading-relaxed text-slate-500">
-          Una «lectura» es un análisis del worker (por defecto, uno por segundo de video). Valores altos evitan falsas
+          Una «lectura» es un análisis de la imagen de la cámara (en el prototipo, una por segundo de video; en sucursal, una cada 10 s). Valores altos evitan falsas
           alarmas; valores bajos avisan antes.
         </p>
       </div>

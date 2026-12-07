@@ -15,6 +15,20 @@ class Categoria(models.Model):
         verbose_name_plural = "Categorías"
         ordering = ['nombre']
 
+#--------------------------------------MARCA--------------------------------------
+class Marca(models.Model):
+    """Marca del producto. Los reponedores externos (mercaderistas) trabajan por marca."""
+    nombre = models.CharField(max_length=100, unique=True)
+    proveedor = models.CharField(max_length=150, blank=True, default='',
+                                 help_text="Empresa que distribuye la marca o envía al mercaderista")
+
+    def __str__(self):
+        return self.nombre
+
+    class Meta:
+        verbose_name = "Marca"
+        ordering = ['nombre']
+
 #--------------------------------------PRODUCTO--------------------------------------
 class Producto(models.Model):
     categoria = models.ForeignKey(
@@ -22,6 +36,13 @@ class Producto(models.Model):
         on_delete=models.SET_NULL, 
         null=True, 
         blank=True, 
+        related_name="productos"
+    )
+    marca = models.ForeignKey(
+        Marca,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="productos"
     )
     nombre = models.CharField(max_length=200, db_index=True)

@@ -191,6 +191,7 @@ class MotorAlertasVisionService:
                 detecciones_por_slot[slot.id].append(clase_obj)
 
         resumen_slots = []
+        alertas_nuevas_ids = []
         alertas_abiertas_ahora = 0
         alertas_resueltas_ahora = 0
 
@@ -224,6 +225,7 @@ class MotorAlertasVisionService:
                     nueva = cls._abrir_o_actualizar_alerta(gondola, slot, estado_detectado)
                     if nueva:
                         alertas_abiertas_ahora += 1
+                        alertas_nuevas_ids.append(nueva)
 
             estado_vivo.save()
             resumen_slots.append({
@@ -241,6 +243,8 @@ class MotorAlertasVisionService:
             'timestamp': gondola.ultimo_latido,
             'alertas_abiertas_en_ciclo': alertas_abiertas_ahora,
             'alertas_resueltas_en_ciclo': alertas_resueltas_ahora,
+            # el worker sube la captura exacta de este análisis para estas alertas
+            'alertas_nuevas_ids': alertas_nuevas_ids,
             'slots': resumen_slots,
         }
 
@@ -318,9 +322,17 @@ class MotorAlertasVisionService:
             accion_sugerida=accion,
             stock_momento_deteccion=stock_disponible
         )
+        # Congela la captura que confirmó la alerta (evidencia para el reponedor)
+        try:
+            from . import frames
+            if frames.guardar_evidencia(nueva_alerta.pk, gondola.codigo):
+                nueva_alerta.evidencia_en = timezone.now()
+                nueva_alerta.save(update_fields=['evidencia_en'])
+        except Exception:  # la evidencia nunca debe impedir abrir la alerta
+            pass
         if tipo_alerta in ['QUIEBRE', 'QUIEBRE_PARCIAL']:
             EstimadorPerdidasService.consolidar_metrica_alerta(nueva_alerta)
-        return True
+        return nueva_alerta.pk
 
     @staticmethod
     def _resolver_alertas_de_slot(slot: PlanogramaSlot) -> int:
@@ -333,7 +345,9 @@ class MotorAlertasVisionService:
         for alerta in alertas_abiertas:
             alerta.estado = 'RESUELTA'
             alerta.resuelta_en = ahora
-            alerta.save(update_fields=['estado', 'resuelta_en'])
+            if not alerta.resultado:
+                alerta.resultado = 'CORREGIDO' if alerta.tomada_en else 'AUTO'
+            alerta.save(update_fields=['estado', 'resuelta_en', 'resultado'])
             if alerta.tipo in ['QUIEBRE', 'QUIEBRE_PARCIAL']:
                 EstimadorPerdidasService.consolidar_metrica_alerta(alerta)
             contador += 1

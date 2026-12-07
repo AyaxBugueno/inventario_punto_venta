@@ -13,6 +13,8 @@ export interface Producto {
     stock_critico: number;
     activo: boolean;
     categoria_id: number | ''; // <-- Nueva pieza clave
+    marca?: number | null;
+    marca_nombre?: string | null;
 }
 
 export interface PaginatedResponse<T> {

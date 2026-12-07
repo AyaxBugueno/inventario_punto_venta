@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 class ProductoSerializer(serializers.ModelSerializer):
     Categoria_nombre = serializers.CharField(source = 'categoria.nombre', read_only=True)
+    marca_nombre = serializers.CharField(source='marca.nombre', read_only=True, default=None)
     
     class Meta:
         model = Producto

@@ -1,6 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import UsuarioViewSet, ProductoViewSet,CategoriaViewSet,MovimientoKardexViewSet
+from .views.importarViews import ImportarCatalogoView
 
 
 router = DefaultRouter()
@@ -15,5 +16,6 @@ router.register(r'kardex',MovimientoKardexViewSet,basename = 'kardex')
 
 
 urlpatterns = [
+    path('productos/importar/', ImportarCatalogoView.as_view(), name='productos-importar'),
     path('', include(router.urls)),
 ]

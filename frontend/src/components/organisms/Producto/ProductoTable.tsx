@@ -9,9 +9,13 @@ interface Props {
     onEdit: (prod: Producto) => void;
     onViewKardex: (prod: Producto) => void;
     onAjustarStock: (prod: Producto) => void; // <-- Nueva prop para el modal de stock
+    /** Catálogo del monitor: oculta stock, ajuste y kardex (datos del ERP/POS). */
+    modoCatalogo?: boolean;
+    /** Sin permisos de edición (jefatura): se ocultan editar y eliminar */
+    soloLectura?: boolean;
 }
 
-export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarStock }: Props) => {
+export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarStock, modoCatalogo = true, soloLectura = false }: Props) => {
 
     const formatPrice = (price: number) => {
         return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(price);
@@ -33,7 +37,8 @@ export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarS
                         <tr>
                             <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">SKU / Código</th>
                             <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Producto</th>
-                            <th className="px-6 py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Stock</th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Marca</th>
+                            {!modoCatalogo && <th className="px-6 py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Stock</th>}
                             <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Precio</th>
                             <th className="px-6 py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Estado</th>
                             <th className="px-6 py-3 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Acciones</th>
@@ -52,12 +57,18 @@ export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarS
                                 <td className='px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-800'>
                                     {prod.nombre}
                                 </td>
+
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
+                                    {prod.marca_nombre || <span className="text-slate-400">—</span>}
+                                </td>
                                 
+{!modoCatalogo && (
                                 <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-bold">
                                     <span className={isStockCritico ? 'text-red-600' : 'text-slate-700'}>
                                         {prod.stock_actual}
                                     </span>
                                 </td>
+)}
                     
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-900 font-semibold">
                                     {formatPrice(prod.precio_venta)}
@@ -76,6 +87,7 @@ export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarS
                                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     <div className="flex items-center justify-end gap-2">
                                         
+{!modoCatalogo && (<>
                                         {/* ACCIÓN PRIMARIA 1: Ajustar Stock */}
                                         <button 
                                             onClick={() => onAjustarStock(prod)}
@@ -96,8 +108,9 @@ export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarS
                                             <span>Kardex</span>
                                         </button>
 
+</>)}
                                         {/* ACCIONES SECUNDARIAS: Dropdown Menu (Solo Editar y Eliminar) */}
-                                        <div className="ml-1 border-l border-slate-200 pl-1">
+                                        {!soloLectura && <div className="ml-1 border-l border-slate-200 pl-1">
                                             <ActionDropdown 
                                                 actions={[
                                                     {
@@ -113,7 +126,7 @@ export const ProductoTable = ({ data, onDelete, onEdit, onViewKardex, onAjustarS
                                                     }
                                                 ]}
                                             />
-                                        </div>
+                                        </div>}
                                     </div>
                                 </td>
                             </tr>

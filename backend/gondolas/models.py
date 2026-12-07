@@ -77,6 +77,15 @@ class PlanogramaSlot(models.Model):
     facing_esperado = models.PositiveSmallIntegerField(default=1)
     minimo_visible = models.PositiveSmallIntegerField(default=1)
 
+    # Qué alcanza a ver la cámara en esta zona. En los niveles altos (sin repisa encima) ve
+    # toda la profundidad; en los bajos solo el frente, así que un frente vacío puede ser
+    # producto hundido: la instrucción es frentear primero y reponer solo si no queda atrás.
+    VISIBILIDADES = [
+        ('COMPLETA', 'Profundidad completa'),
+        ('FRONTAL', 'Solo el frente'),
+    ]
+    visibilidad = models.CharField(max_length=10, choices=VISIBILIDADES, default='COMPLETA')
+
     # Región de Interés (ROI) en coordenadas normalizadas (0.0 a 1.0)
     roi_x_min = models.FloatField(default=0.0)
     roi_y_min = models.FloatField(default=0.0)
@@ -98,6 +107,45 @@ class PlanogramaSlot(models.Model):
 
     def contiene_punto(self, cx: float, cy: float) -> bool:
         return (self.roi_x_min <= cx <= self.roi_x_max) and (self.roi_y_min <= cy <= self.roi_y_max)
+
+
+class AsignacionReponedor(models.Model):
+    """
+    Qué alertas le corresponden a cada reponedor:
+      - INTERNO (personal del supermercado): sus góndolas o zona de trabajo.
+      - EXTERNO (mercaderista de una marca): los productos de sus marcas, estén donde estén.
+    Sin góndolas ni marcas asignadas, el reponedor ve todas las alertas.
+    """
+    TIPOS = [('INTERNO', 'Personal interno'), ('EXTERNO', 'Reponedor externo (marca)')]
+    usuario = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='asignacion')
+    tipo = models.CharField(max_length=10, choices=TIPOS, default='INTERNO')
+    empresa = models.CharField(max_length=150, blank=True, default='',
+                               help_text="Proveedor o agencia del reponedor externo")
+    gondolas = models.ManyToManyField(Gondola, blank=True, related_name='reponedores')
+    marcas = models.ManyToManyField('modulo_principal.Marca', blank=True, related_name='reponedores')
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'asignacion_reponedor'
+
+    def __str__(self):
+        return f"{self.usuario} · {self.get_tipo_display()}"
+
+    def filtrar(self, qs):
+        """Limita un queryset de AlertaVisual a lo que le corresponde (más las que ya tomó)."""
+        if self.tipo == 'EXTERNO':
+            ids = list(self.marcas.values_list('id', flat=True))
+            return qs.filter(Q(producto__marca_id__in=ids) | Q(tomada_por=self.usuario_id)) if ids else qs
+        ids = list(self.gondolas.values_list('id', flat=True))
+        return qs.filter(Q(gondola_id__in=ids) | Q(tomada_por=self.usuario_id)) if ids else qs
+
+
+def alertas_para(usuario, qs):
+    """La jefatura y TI ven todo; cada reponedor, solo su zona o sus marcas."""
+    if not getattr(usuario, 'es_reponedor', False):
+        return qs
+    asignacion = AsignacionReponedor.objects.filter(usuario=usuario).first()
+    return asignacion.filtrar(qs) if asignacion else qs
 
 
 class ClaseDeteccion(models.Model):
@@ -147,10 +195,10 @@ class SlotEstado(models.Model):
 
 class AlertaVisual(models.Model):
     TIPOS = [
-        ('QUIEBRE', 'Quiebre Total en Góndola'),
-        ('QUIEBRE_PARCIAL', 'Quiebre Parcial (Facing incompleto)'),
-        ('DESORDEN', 'Producto Desordenado'),
-        ('MAL_UBICADO', 'Planograma Incumplido (Mal Ubicado)'),
+        ('QUIEBRE', 'Quiebre de exhibición'),
+        ('QUIEBRE_PARCIAL', 'Facing insuficiente'),
+        ('DESORDEN', 'Desorden de góndola'),
+        ('MAL_UBICADO', 'Fuera de planograma'),
     ]
 
     ESTADOS = [
@@ -192,6 +240,26 @@ class AlertaVisual(models.Model):
         related_name='alertas_resueltas'
     )
     motivo_descarte = models.CharField(max_length=255, blank=True, default='')
+    # Captura que confirmó la alerta (se congela al abrirla; ver frames.guardar_evidencia)
+    evidencia_en = models.DateTimeField(null=True, blank=True)
+    # Alertas generadas por el comando simular_historial (solo para demostración)
+    simulada = models.BooleanField(default=False)
+
+    # Cómo terminó la alerta, según quien la atendió (retroalimentación para medir el modelo)
+    RESULTADOS = [
+        ('CORREGIDO', 'Corregida en góndola'),
+        ('FRENTEADO', 'Producto traído al frente (no faltaba producto)'),
+        ('AUTO', 'Cerrada sola por la cámara'),
+        ('FALSO_POSITIVO', 'Falso positivo'),
+        ('FALSO_NEGATIVO', 'Falso negativo (reportado por una persona)'),
+        ('SIN_STOCK', 'Sin stock en bodega'),
+    ]
+    ORIGENES = [('SISTEMA', 'Detectada por el sistema'), ('MANUAL', 'Reportada por una persona')]
+    resultado = models.CharField(max_length=20, choices=RESULTADOS, blank=True, default='')
+    origen = models.CharField(max_length=10, choices=ORIGENES, default='SISTEMA')
+    # El reponedor no pudo reponer porque no hay producto en bodega: la alerta queda en espera
+    # (sale de la cola de reposición) y se cierra sola cuando la góndola vuelve a estar correcta.
+    sin_stock_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'alerta_visual'
@@ -232,3 +300,6 @@ class PerfilVentaProducto(models.Model):
                 name='unique_perfil_producto_dia_hora'
             )
         ]
+
+
+from .models_plano import * # noqa

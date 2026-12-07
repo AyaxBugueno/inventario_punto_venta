@@ -24,7 +24,7 @@ class PlanogramaSlotSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'nivel', 'posicion', 'producto_esperado', 'producto_nombre',
             'producto_codigo', 'stock_actual', 'precio_venta', 'facing_esperado',
-            'minimo_visible', 'roi_x_min', 'roi_y_min', 'roi_x_max', 'roi_y_max',
+            'minimo_visible', 'visibilidad', 'roi_x_min', 'roi_y_min', 'roi_x_max', 'roi_y_max',
             'estado_vivo'
         ]
 
@@ -46,18 +46,19 @@ class AlertaVisualSerializer(serializers.ModelSerializer):
     stock_actual_bodega = serializers.IntegerField(source='producto.stock_actual', read_only=True)
     nivel_slot = serializers.IntegerField(source='slot.nivel', read_only=True)
     posicion_slot = serializers.IntegerField(source='slot.posicion', read_only=True)
+    visibilidad = serializers.CharField(source='slot.visibilidad', read_only=True)
     metrica_en_vivo = serializers.SerializerMethodField()
 
     class Meta:
         model = AlertaVisual
         fields = [
             'id', 'gondola', 'gondola_codigo', 'gondola_nombre',
-            'slot', 'nivel_slot', 'posicion_slot',
+            'slot', 'nivel_slot', 'posicion_slot', 'visibilidad',
             'producto', 'producto_nombre', 'producto_codigo',
             'tipo', 'estado', 'accion_sugerida',
             'stock_momento_deteccion', 'stock_actual_bodega',
             'detectada_en', 'tomada_en', 'resuelta_en', 'motivo_descarte',
-            'metrica_en_vivo'
+            'resultado', 'origen', 'sin_stock_en', 'metrica_en_vivo'
         ]
 
     def get_metrica_en_vivo(self, obj):
@@ -71,13 +72,23 @@ class GondolaMonitorSerializer(serializers.ModelSerializer):
     categoria_nombre = serializers.CharField(source='categoria.nombre', read_only=True)
     alertas_activas_count = serializers.SerializerMethodField()
     slots = serializers.SerializerMethodField()
+    planograma = serializers.SerializerMethodField()
 
     class Meta:
         model = Gondola
         fields = [
             'id', 'codigo', 'nombre', 'categoria', 'categoria_nombre',
-            'ubicacion', 'activa', 'ultimo_latido', 'alertas_activas_count', 'slots'
+            'ubicacion', 'activa', 'ultimo_latido', 'alertas_activas_count', 'slots',
+            'planograma',
         ]
+
+    def get_planograma(self, obj):
+        vigente = obj.planogramas.filter(estado='VIGENTE').first()
+        return {
+            'version': vigente.version if vigente else None,
+            'publicado_en': vigente.publicado_en if vigente else None,
+            'tiene_borrador': obj.planogramas.filter(estado='BORRADOR').exists(),
+        }
 
     def get_alertas_activas_count(self, obj):
         return obj.alertas.filter(estado__in=['PENDIENTE', 'EN_REPOSICION']).count()
@@ -120,7 +131,7 @@ class SlotEditorSerializer(serializers.ModelSerializer):
         model = PlanogramaSlot
         fields = [
             'id', 'nivel', 'posicion', 'producto_esperado', 'producto_nombre',
-            'producto_codigo', 'stock_actual', 'facing_esperado', 'minimo_visible',
+            'producto_codigo', 'stock_actual', 'facing_esperado', 'minimo_visible', 'visibilidad',
             'roi_x_min', 'roi_y_min', 'roi_x_max', 'roi_y_max',
         ]
 
@@ -141,6 +152,7 @@ class SlotEditorInputSerializer(serializers.Serializer):
     producto_esperado = serializers.PrimaryKeyRelatedField(queryset=Producto.objects.all())
     facing_esperado = serializers.IntegerField(min_value=1, max_value=20, default=1)
     minimo_visible = serializers.IntegerField(min_value=1, max_value=20, default=1)
+    visibilidad = serializers.ChoiceField(choices=['COMPLETA', 'FRONTAL'], default='COMPLETA')
     roi_x_min = serializers.FloatField(min_value=0.0, max_value=1.0)
     roi_y_min = serializers.FloatField(min_value=0.0, max_value=1.0)
     roi_x_max = serializers.FloatField(min_value=0.0, max_value=1.0)

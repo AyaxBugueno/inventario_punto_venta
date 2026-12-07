@@ -61,3 +61,33 @@ def leer_frame(codigo: str):
     except (FileNotFoundError, json.JSONDecodeError):
         meta = {}
     return jpeg, meta
+
+# ---------------------------------------------------------------------------
+# Evidencia de alertas: copia congelada del frame que confirmó cada alerta.
+# Así el reponedor ve exactamente la situación detectada, no el video en curso.
+# ---------------------------------------------------------------------------
+def _ruta_evidencia(alerta_id: int) -> Path:
+    carpeta = _directorio() / 'evidencias'
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return carpeta / f'{int(alerta_id)}.jpg'
+
+
+def guardar_evidencia(alerta_id: int, codigo_gondola: str) -> bool:
+    """Copia el último frame de la góndola como evidencia de la alerta."""
+    leido = leer_frame(codigo_gondola)
+    if leido is None:
+        return False
+    _escribir_atomico(_ruta_evidencia(alerta_id), leido[0])
+    return True
+
+
+def guardar_evidencia_bytes(alerta_id: int, jpeg: bytes) -> None:
+    """Guarda la captura exacta que envía el worker (reemplaza la copia provisoria)."""
+    _escribir_atomico(_ruta_evidencia(alerta_id), jpeg)
+
+
+def leer_evidencia(alerta_id: int):
+    try:
+        return _ruta_evidencia(alerta_id).read_bytes()
+    except FileNotFoundError:
+        return None

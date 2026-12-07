@@ -9,7 +9,10 @@ import { Modal } from '../components/molecules/Modal';
 import { Paginator } from '../components/molecules/Paginator';
 import { SmartFilter, type FilterConfig } from '../components/organisms/SmartFilter/SmartFilter';
 import { productoService } from '../services/producto.service';
-import { AddButton } from '../components/atoms/Button/AddButton';
+import { Plus, Upload } from 'lucide-react';
+import { Boton } from '../components/ui';
+import { ImportarCatalogoModal } from '../components/organisms/Producto/ImportarCatalogoModal';
+import { useAuthStore } from '../store/useAuthStore';
 import { type Producto } from '../domain/models/Producto';
 import { categoriaService } from '../services/categoria.service';
 // Importamos el nuevo Organismo del Kardex
@@ -36,6 +39,8 @@ const ProductosPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingProd, setEditingProd] = useState<Producto | null>(null);
     const [fetchingSingle, setFetchingSingle] = useState(false);
+    const esAdmin = useAuthStore((st) => st.user?.rol) === "ADMIN";
+    const [importarAbierto, setImportarAbierto] = useState(false);
 
     // ==========================================
     // NUEVOS ESTADOS PARA EL KARDEX
@@ -166,30 +171,23 @@ const ProductosPage = () => {
     };
 
     return (
-        <MainTemplate>
-            <div className="max-w-6xl mx-auto p-6">
-                <div className="flex bg-[#ffffff] p-6 rounded-sm shadow-[0_4px_24px_0_rgba(0,0,0,0.06)]  justify-between items-center mb-6">
-                    <div className="flex items-center gap-4">
-                        {/* Barra de acento lateral */}
-                        <div className="w-1 h-12 bg-emerald-500 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.3)]"></div>
-
-                        <div className="flex flex-col">
-                            <h1 className="text-2xl font-bold text-slate-800 leading-none">
-                                Maestro de productos
-                            </h1>
-                            <span className="text-sm text-slate-400 mt-1 font-medium">
-                                Visualiza y edita tu catálogo de productos
-                            </span>
-                        </div>
-                    </div>
-
-                    <AddButton
-                        label='Agregar Producto'
-                        onClick={handleCreate}
-                        className="shadow-[0_4px_12px_rgba(16,185,129,0.25),inset_0_1px_0_rgba(255,255,255,0.4)] transition-transform active:scale-95"
-                    />
-                </div>
-
+        <MainTemplate
+            title="Productos"
+            subtitle={esAdmin
+                ? "Catálogo de SKU que usan los planogramas. Se carga importando el archivo que exporta el ERP."
+                : "Catálogo de SKU que usan los planogramas. Lo mantiene Administración / TI importando el archivo del ERP."}
+            actions={esAdmin && (
+                <>
+                    <Boton variante="secundario" onClick={() => setImportarAbierto(true)}>
+                        <Upload className="h-4 w-4" /> Importar catálogo
+                    </Boton>
+                    <Boton onClick={handleCreate}>
+                        <Plus className="h-4 w-4" /> Agregar producto
+                    </Boton>
+                </>
+            )}
+        >
+            <div>
                 {/* Smart Filter */}
                 <SmartFilter
                     config={filterConfig}
@@ -231,6 +229,7 @@ const ProductosPage = () => {
                             onEdit={handleEdit}
                             onViewKardex={handleViewKardex}
                             onAjustarStock={handleOpenAjusteStock} // Pasamos el handler aquí
+                            soloLectura={!esAdmin}
                         />
 
                         <div className="mt-4">
@@ -266,6 +265,12 @@ const ProductosPage = () => {
                         />
                     )}
                 </Modal>
+
+                <ImportarCatalogoModal
+                    isOpen={importarAbierto}
+                    onClose={() => setImportarAbierto(false)}
+                    onImportado={() => refetch()}
+                />
 
                 {/* Modal del Kardex */}
                 <KardexModal 
